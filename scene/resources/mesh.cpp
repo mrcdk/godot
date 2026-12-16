@@ -33,6 +33,7 @@
 #include "core/math/convex_hull.h"
 #include "core/object/class_db.h"
 #include "core/templates/pair.h"
+#include "core/variant/typed_array.h"
 #include "scene/resources/surface_tool.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -74,7 +75,7 @@ real_t MeshConvexDecompositionSettings::get_min_volume_per_convex_hull() const {
 }
 
 void MeshConvexDecompositionSettings::set_resolution(uint32_t p_resolution) {
-	resolution = p_resolution < 10'000 ? 10'000 : (p_resolution > 100'000 ? 100'000 : p_resolution);
+	resolution = p_resolution < 10'000 ? 10'000 : (p_resolution > 64'000'000 ? 64'000'000 : p_resolution);
 }
 
 uint32_t MeshConvexDecompositionSettings::get_resolution() const {
@@ -130,7 +131,7 @@ bool MeshConvexDecompositionSettings::get_convex_hull_approximation() const {
 }
 
 void MeshConvexDecompositionSettings::set_max_convex_hulls(uint32_t p_max_convex_hulls) {
-	max_convex_hulls = p_max_convex_hulls < 1 ? 1 : (p_max_convex_hulls > 32 ? 32 : p_max_convex_hulls);
+	max_convex_hulls = p_max_convex_hulls < 1 ? 1 : p_max_convex_hulls;
 }
 
 uint32_t MeshConvexDecompositionSettings::get_max_convex_hulls() const {
@@ -577,6 +578,24 @@ Ref<ConvexPolygonShape3D> Mesh::create_convex_shape(bool p_clean, bool p_simplif
 	return shape;
 }
 
+TypedArray<ConvexPolygonShape3D> Mesh::create_multiple_convex_shapes(const Ref<MeshConvexDecompositionSettings> &p_settings) const {
+	Ref<MeshConvexDecompositionSettings> settings;
+	if (p_settings.is_valid()) {
+		settings = p_settings;
+	} else {
+		settings.instantiate();
+	}
+
+	Vector<Ref<Shape3D>> shapes = convex_decompose(settings);
+	TypedArray<ConvexPolygonShape3D> result;
+	result.resize(shapes.size());
+	for (int i = 0; i < shapes.size(); i++) {
+		result[i] = shapes[i];
+	}
+
+	return result;
+}
+
 Ref<ConcavePolygonShape3D> Mesh::create_trimesh_shape() const {
 	Vector<Face3> faces = get_faces();
 	if (faces.is_empty()) {
@@ -835,6 +854,7 @@ void Mesh::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("generate_triangle_mesh"), &Mesh::generate_triangle_mesh);
 #ifndef PHYSICS_3D_DISABLED
 	ClassDB::bind_method(D_METHOD("create_trimesh_shape"), &Mesh::create_trimesh_shape);
+	ClassDB::bind_method(D_METHOD("create_multiple_convex_shapes", "settings"), &Mesh::create_multiple_convex_shapes, DEFVAL(Ref<MeshConvexDecompositionSettings>()));
 	ClassDB::bind_method(D_METHOD("create_convex_shape", "clean", "simplify"), &Mesh::create_convex_shape, DEFVAL(true), DEFVAL(false));
 #endif
 
